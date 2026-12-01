@@ -1,0 +1,33 @@
+name: resale-watch
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check resale
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: |
+          URL="https://cloak.pia.jp/resale/item/list?eventCd=2632040"
+          TEST_MODE="yes"
+          touch page.html
+          CODE=$(curl -s -m 20 --http1.1 -A "Mozilla/5.0" -o page.html -w "%{http_code}" "$URL") || CODE="curl-failed(exit $?)"
+          HAS_TITLE=no
+          if grep -q "リセールチケット一覧" page.html; then HAS_TITLE=yes; fi
+          EMPTY=no
+          if grep -q "出品されたリセールチケットはありません" page.html; then EMPTY=yes; fi
+          echo "HTTP: $CODE / title: $HAS_TITLE / empty: $EMPTY / test: $TEST_MODE"
+          NOTIFY=no
+          if [ "$HAS_TITLE" = "yes" ]; then
+            if [ "$TEST_MODE" = "yes" ] && [ "$EMPTY" = "yes" ]; then NOTIFY=yes; fi
+            if [ "$TEST_MODE" != "yes" ] && [ "$EMPTY" = "no" ]; then NOTIFY=yes; fi
+          fi
+          if [ "$NOTIFY" = "yes" ]; then
+            curl -s -H "Click: $URL" -H "Priority: 5" \
+              -d "リセールチケットの状態が変わったかも！（test=$TEST_MODE）" \
+              "https://ntfy.sh/$NTFY_TOPIC"
+          fi
