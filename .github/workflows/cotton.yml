@@ -14,7 +14,7 @@ jobs:
         run: |
           API="https://reserve.cottonclubjapan.co.jp/reserve/schedule/read_event_info/5754"
           PAGE="https://reserve.cottonclubjapan.co.jp/reserve/schedule/move/202612"
-          TEST_MODE="yes"
+          TEST_MODE="no"
           echo "{}" > data.json
           CODE=$(curl -s -m 20 --http1.1 -A "Mozilla/5.0" -o data.json -w "%{http_code}" "$API") || CODE="curl-failed(exit $?)"
           LIST=$(jq -r '.schedule_list[]?.stages[]? | "\(.stage_id) \(.status)"' data.json 2>/dev/null || true)
