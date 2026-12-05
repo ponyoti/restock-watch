@@ -13,7 +13,7 @@ jobs:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
         run: |
           URL="https://cloak.pia.jp/resale/item/list?eventCd=2632040"
-          TEST_MODE="yes"
+          TEST_MODE="no"
           touch page.html
           CODE=$(curl -s -m 20 --http1.1 -A "Mozilla/5.0" -o page.html -w "%{http_code}" "$URL") || CODE="curl-failed(exit $?)"
           HAS_TITLE=no
