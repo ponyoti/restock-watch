@@ -1,0 +1,35 @@
+name: cotton-watch
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check seats
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: |
+          API="https://reserve.cottonclubjapan.co.jp/reserve/schedule/read_event_info/5754"
+          PAGE="https://reserve.cottonclubjapan.co.jp/reserve/schedule/move/202612"
+          TEST_MODE="yes"
+          echo "{}" > data.json
+          CODE=$(curl -s -m 20 --http1.1 -A "Mozilla/5.0" -o data.json -w "%{http_code}" "$API") || CODE="curl-failed(exit $?)"
+          LIST=$(jq -r '.schedule_list[]?.stages[]? | "\(.stage_id) \(.status)"' data.json 2>/dev/null || true)
+          TOTAL=$(echo "$LIST" | grep -c . || true)
+          OPEN=$(echo "$LIST" | grep -v " sold_out$" | grep -c . || true)
+          echo "HTTP: $CODE / total: $TOTAL / open: $OPEN / test: $TEST_MODE"
+          echo "$LIST"
+          NOTIFY=no
+          if [ "$TOTAL" -gt 0 ]; then
+            if [ "$TEST_MODE" = "yes" ] && [ "$OPEN" -eq 0 ]; then NOTIFY=yes; fi
+            if [ "$TEST_MODE" != "yes" ] && [ "$OPEN" -gt 0 ]; then NOTIFY=yes; fi
+          fi
+          if [ "$NOTIFY" = "yes" ]; then
+            SUMMARY=$(echo "$LIST" | tr '\n' ' ')
+            curl -s -H "Click: $PAGE" -H "Priority: 5" \
+              -d "コットンクラブ 加藤和樹の空席状況が変わったかも！(test=$TEST_MODE) $SUMMARY" \
+              "https://ntfy.sh/$NTFY_TOPIC"
+          fi
